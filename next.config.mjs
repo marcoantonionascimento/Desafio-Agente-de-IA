@@ -8,6 +8,7 @@ const appUrlHost = (() => {
 })();
 
 const nextConfig = {
+  serverExternalPackages: ['pg', 'firebase-admin'],
   allowedDevOrigins: [
     '**.run.app',
     '**.aistudio.google.com',

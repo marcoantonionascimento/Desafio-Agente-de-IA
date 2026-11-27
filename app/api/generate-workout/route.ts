@@ -8,6 +8,8 @@ import {
 } from '@/lib/server-gemini';
 import { saveGeneratedOrReplannedPlanDb } from '@/src/db/repositories';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 import type {
@@ -295,7 +297,15 @@ Regras obrigatórias:
 
     const summary = 'Rotina semanal personalizada gerada pela IA com base no seu perfil.';
     const firstActiveDay = trainingDays[0] ?? 0;
-    await saveGeneratedOrReplannedPlanDb(uid, mappedDays, summary, firstActiveDay, goal);
+    try {
+      await saveGeneratedOrReplannedPlanDb(uid, mappedDays, summary, firstActiveDay, goal);
+    } catch (dbError) {
+      const dbMessage =
+        dbError instanceof Error
+          ? dbError.message
+          : 'Erro ao salvar rotina gerada no banco de dados.';
+      return NextResponse.json({ error: dbMessage }, { status: 500 });
+    }
 
     return NextResponse.json({ days: mappedDays, summary, selectedDayIndex: firstActiveDay });
   } catch (error) {

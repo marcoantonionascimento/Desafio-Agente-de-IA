@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyBearerAuth } from '@/src/lib/firebase-admin';
 import { completeDailyWorkoutDb } from '@/src/db/repositories';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
 import type { WorkoutDayPlan } from '@/lib/types';
 
 export async function POST(req: NextRequest) {

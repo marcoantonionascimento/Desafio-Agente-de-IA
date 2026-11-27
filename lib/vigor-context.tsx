@@ -147,6 +147,40 @@ function playCompletionChime() {
   }
 }
 
+function parseApiResponse<T extends { error?: string }>(
+  res: Response
+): Promise<{ ok: boolean; status: number; data: T | null; fallbackError: string }> {
+  return res.text().then((rawText) => {
+    const trimmed = rawText.trim();
+    let parsed: T | null = null;
+    if (trimmed) {
+      try {
+        parsed = JSON.parse(trimmed) as T;
+      } catch {
+        parsed = null;
+      }
+    }
+
+    let fallbackError = `Erro no servidor (${res.status}).`;
+    if (res.status === 504 || res.status === 408) {
+      fallbackError =
+        'O servidor demorou para responder (tempo limite excedido). Tente novamente em alguns segundos.';
+    } else if (res.status === 502 || res.status === 503) {
+      fallbackError =
+        'Serviço temporariamente indisponível. Aguarde um instante e tente novamente.';
+    } else if (!parsed && res.ok) {
+      fallbackError = 'Resposta vazia ou inválida do servidor.';
+    }
+
+    return {
+      ok: res.ok && parsed !== null,
+      status: res.status,
+      data: parsed,
+      fallbackError: parsed?.error || fallbackError,
+    };
+  });
+}
+
 export function VigorProvider({ children }: { children: React.ReactNode }) {
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -227,12 +261,12 @@ export function VigorProvider({ children }: { children: React.ReactNode }) {
           Authorization: `Bearer ${token}`,
         },
       });
-      if (!res.ok) {
-        const errData = (await res.json().catch(() => ({}))) as { error?: string };
-        setAiError(errData.error || 'Não foi possível carregar seus dados salvos.');
+      const parsed = await parseApiResponse<BootstrapResponse & { error?: string }>(res);
+      if (!parsed.ok || !parsed.data) {
+        setAiError(parsed.fallbackError || 'Não foi possível carregar seus dados salvos.');
         return;
       }
-      const data = (await res.json()) as BootstrapResponse;
+      const data = parsed.data;
       if (data.profile) setProfile(data.profile);
       if (Array.isArray(data.days) && data.days.length > 0) {
         setDays(data.days);
@@ -721,16 +755,22 @@ export function VigorProvider({ children }: { children: React.ReactNode }) {
           }),
         });
 
-        if (!res.ok) {
-          const errData = (await res.json().catch(() => ({}))) as { error?: string };
-          setAiError(errData.error || 'Erro ao registrar conclusão do treino.');
+        const parsed = await parseApiResponse<{
+          session?: WorkoutSessionLog;
+          streak?: UserStreakInfo;
+          status?: DailyWorkoutStatus;
+          error?: string;
+        }>(res);
+
+        if (!parsed.ok || !parsed.data?.session || !parsed.data?.streak || !parsed.data?.status) {
+          setAiError(parsed.fallbackError || 'Erro ao registrar conclusão do treino.');
           return null;
         }
 
-        const data = (await res.json()) as {
-          session: WorkoutSessionLog;
-          streak: UserStreakInfo;
-          status: DailyWorkoutStatus;
+        const data = {
+          session: parsed.data.session,
+          streak: parsed.data.streak,
+          status: parsed.data.status,
         };
 
         setSessions((prev) => [data.session, ...prev]);
@@ -797,14 +837,14 @@ export function VigorProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify(partial),
       });
 
-      const data = (await res.json().catch(() => ({}))) as {
+      const parsed = await parseApiResponse<{
         profile?: UserProfile;
         error?: string;
-      };
-      if (!res.ok || !data.profile) {
-        throw new Error(data.error || 'Erro ao atualizar perfil.');
+      }>(res);
+      if (!parsed.ok || !parsed.data?.profile) {
+        throw new Error(parsed.fallbackError || 'Erro ao atualizar perfil.');
       }
-      setProfile(data.profile);
+      setProfile(parsed.data.profile);
     },
     [authUser]
   );
@@ -819,9 +859,9 @@ export function VigorProvider({ children }: { children: React.ReactNode }) {
         Authorization: `Bearer ${token}`,
       },
     });
-    if (!res.ok) {
-      const errData = (await res.json().catch(() => ({}))) as { error?: string };
-      setAiError(errData.error || 'Não foi possível excluir os dados do usuário.');
+    const parsed = await parseApiResponse<{ deleted?: boolean; error?: string }>(res);
+    if (!parsed.ok) {
+      setAiError(parsed.fallbackError || 'Não foi possível excluir os dados do usuário.');
       return;
     }
     await signOut(auth);
@@ -854,16 +894,18 @@ export function VigorProvider({ children }: { children: React.ReactNode }) {
           }),
         });
 
-        const data = (await res.json()) as {
+        const parsed = await parseApiResponse<{
           days?: WorkoutDayPlan[];
           summary?: string;
           selectedDayIndex?: number;
           error?: string;
-        };
-        if (!res.ok || !data.days) {
-          setAiError(data.error || 'Não foi possível gerar a rotina agora.');
+        }>(res);
+        const generatedDays = parsed.data?.days;
+        if (!parsed.ok || !parsed.data || !generatedDays) {
+          setAiError(parsed.fallbackError || 'Não foi possível gerar a rotina agora.');
           return false;
         }
+        const data = parsed.data;
 
         const firstActiveDay =
           typeof data.selectedDayIndex === 'number'
@@ -873,7 +915,7 @@ export function VigorProvider({ children }: { children: React.ReactNode }) {
           data.summary ||
           'Rotina semanal personalizada gerada pela IA com base no seu perfil.';
 
-        setDays(data.days);
+        setDays(generatedDays);
         setSelectedDayIndexState(firstActiveDay);
         setLastReplanSummary(summary);
         return true;
@@ -912,20 +954,22 @@ export function VigorProvider({ children }: { children: React.ReactNode }) {
           }),
         });
 
-        const data = (await res.json()) as {
+        const parsed = await parseApiResponse<{
           replanSummary?: string;
           updatedDays?: WorkoutDayPlan[];
           error?: string;
-        };
-        if (!res.ok || !data.updatedDays) {
-          setAiError(data.error || 'Não foi possível replanejar o treino agora.');
+        }>(res);
+        const updatedDays = parsed.data?.updatedDays;
+        if (!parsed.ok || !parsed.data || !updatedDays) {
+          setAiError(parsed.fallbackError || 'Não foi possível replanejar o treino agora.');
           return false;
         }
+        const data = parsed.data;
 
         const summary =
           data.replanSummary ||
           'Treino adaptado para manter sua consistência sem sobrecarga.';
-        setDays(data.updatedDays);
+        setDays(updatedDays);
         setLastReplanSummary(summary);
         return true;
       } catch (error) {

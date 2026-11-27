@@ -8,6 +8,8 @@ import {
 } from '@/lib/server-gemini';
 import { saveGeneratedOrReplannedPlanDb } from '@/src/db/repositories';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 import type {
@@ -322,7 +324,15 @@ REGRAS CRÍTICAS E OBRIGATÓRIAS:
         'Treino adaptado para o seu contexto de hoje mantendo a consistência semanal.'
     ).slice(0, 500);
 
-    await saveGeneratedOrReplannedPlanDb(uid, updatedDays, summary, currentDayIndex);
+    try {
+      await saveGeneratedOrReplannedPlanDb(uid, updatedDays, summary, currentDayIndex);
+    } catch (dbError) {
+      const dbMessage =
+        dbError instanceof Error
+          ? dbError.message
+          : 'Erro ao salvar rotina replanejada no banco de dados.';
+      return NextResponse.json({ error: dbMessage }, { status: 500 });
+    }
 
     return NextResponse.json({
       replanSummary: summary,

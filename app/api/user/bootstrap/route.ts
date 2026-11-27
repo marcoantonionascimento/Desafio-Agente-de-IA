@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyBearerAuth } from '@/src/lib/firebase-admin';
 import { getOrCreateUserBootstrap } from '@/src/db/repositories';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   let decoded;
   try {

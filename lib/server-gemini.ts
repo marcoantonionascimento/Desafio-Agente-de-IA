@@ -80,30 +80,40 @@ export async function generateContentWithRetry(
   params: Omit<GenerateContentParameters, 'model'> & { model?: string }
 ): Promise<GenerateContentResponse> {
   const primaryModel = params.model ?? PRIMARY_GEMINI_MODEL;
+  const startedAt = Date.now();
+  const maxTotalBudgetMs = 48000;
   const attempts: Array<{ model: string; delayBeforeMs: number; timeoutMs: number }> = [
-    { model: primaryModel, delayBeforeMs: 0, timeoutMs: 22000 },
+    { model: primaryModel, delayBeforeMs: 0, timeoutMs: 16000 },
     {
       model: primaryModel,
-      delayBeforeMs: 700 + Math.floor(Math.random() * 300),
-      timeoutMs: 20000,
+      delayBeforeMs: 500 + Math.floor(Math.random() * 250),
+      timeoutMs: 14000,
     },
     {
       model: FALLBACK_GEMINI_MODEL,
-      delayBeforeMs: 250 + Math.floor(Math.random() * 200),
-      timeoutMs: 20000,
+      delayBeforeMs: 200 + Math.floor(Math.random() * 150),
+      timeoutMs: 12000,
     },
     {
       model: FALLBACK_GEMINI_MODEL,
-      delayBeforeMs: 1000 + Math.floor(Math.random() * 400),
-      timeoutMs: 20000,
+      delayBeforeMs: 600 + Math.floor(Math.random() * 250),
+      timeoutMs: 10000,
     },
   ];
 
   let lastError: unknown;
   for (const step of attempts) {
-    if (step.delayBeforeMs > 0) {
-      await sleep(step.delayBeforeMs);
+    const remainingBudget = maxTotalBudgetMs - (Date.now() - startedAt);
+    if (remainingBudget <= 3000) {
+      break;
     }
+    if (step.delayBeforeMs > 0) {
+      await sleep(Math.min(step.delayBeforeMs, remainingBudget - 3000));
+    }
+    const effectiveTimeoutMs = Math.min(
+      step.timeoutMs,
+      Math.max(3000, maxTotalBudgetMs - (Date.now() - startedAt))
+    );
 
     const baseConfig = params.config ?? {};
     const stepConfig =
@@ -113,11 +123,11 @@ export async function generateContentWithRetry(
             thinkingConfig: baseConfig.thinkingConfig ?? {
               thinkingLevel: ThinkingLevel.LOW,
             },
-            abortSignal: AbortSignal.timeout(step.timeoutMs),
+            abortSignal: AbortSignal.timeout(effectiveTimeoutMs),
           }
         : {
             ...baseConfig,
-            abortSignal: AbortSignal.timeout(step.timeoutMs),
+            abortSignal: AbortSignal.timeout(effectiveTimeoutMs),
           };
 
     try {
