@@ -1,0 +1,6 @@
+{
+  "name": "Vigor",
+  "description": "Aplicativo de rotina de exercícios híbrida (Academia e Casa) com registro de séries, cargas, repetições e timer de descanso.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

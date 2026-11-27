@@ -1,0 +1,72 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --surface: #0b1326;
+  --surface-low: #131b2e;
+  --surface-card: #171f33;
+  --surface-high: #222a3d;
+  --surface-highest: #2d3449;
+  --on-surface: #dae2fd;
+  --on-surface-muted: #94a3b8;
+  --primary: #a3e635;
+  --primary-bright: #ccff80;
+  --on-primary: #0f172a;
+  --secondary: #f59e0b;
+  --secondary-soft: #ffb95f;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-modal: rgba(255, 255, 255, 0.14);
+}
+
+html,
+body {
+  background-color: var(--surface);
+  color: var(--on-surface);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+
+.font-display {
+  font-family: var(--font-display), system-ui, sans-serif;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Remove default number input spin buttons for cleaner mobile/gym entry */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+/* Subtle horizontal scroller hiding on week bar */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

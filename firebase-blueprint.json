@@ -1,0 +1,193 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil completo do atleta com preferencias de treino hibrido, equipamentos e metas.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID do usuario autenticado no Firebase Auth.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nome do atleta.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "goal": {
+          "type": "string",
+          "enum": ["hipertrofia", "emagrecimento", "condicionamento", "manutencao"]
+        },
+        "level": {
+          "type": "string",
+          "enum": ["iniciante", "intermediario", "avancado"]
+        },
+        "primaryMode": {
+          "type": "string",
+          "enum": ["casa", "academia", "hibrido"]
+        },
+        "homeEquipment": {
+          "type": "array",
+          "description": "Lista de equipamentos disponiveis em casa (max 4)."
+        },
+        "maxSessionMinutes": {
+          "type": "number",
+          "description": "Tempo maximo por sessao em minutos (15 a 180)."
+        },
+        "trainingDays": {
+          "type": "array",
+          "description": "Indices dos dias da semana de treino (0=Seg a 6=Dom)."
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["kg", "lbs"]
+        },
+        "defaultRestSeconds": {
+          "type": "number"
+        },
+        "soundEnabled": {
+          "type": "boolean"
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "goal",
+        "level",
+        "primaryMode",
+        "homeEquipment",
+        "maxSessionMinutes",
+        "trainingDays",
+        "unit",
+        "defaultRestSeconds",
+        "soundEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WeeklyRoutine": {
+      "title": "WeeklyRoutine",
+      "description": "Rotina semanal estruturada de treinos hibridos do usuario.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "selectedDayIndex": {
+          "type": "number"
+        },
+        "days": {
+          "type": "array",
+          "description": "Os 7 dias da rotina semanal com exercicios e status."
+        },
+        "lastReplanSummary": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "selectedDayIndex", "days", "createdAt", "updatedAt"]
+    },
+    "WorkoutSession": {
+      "title": "WorkoutSession",
+      "description": "Registro historico de uma sessao de treino concluida ou parcial.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "dayIndex": {
+          "type": "number"
+        },
+        "dayName": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "focusTitle": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["casa", "academia"]
+        },
+        "durationSeconds": {
+          "type": "number"
+        },
+        "totalVolumeKg": {
+          "type": "number"
+        },
+        "completedSets": {
+          "type": "number"
+        },
+        "totalSets": {
+          "type": "number"
+        },
+        "minimumViableCompleted": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "dateIso",
+        "dayIndex",
+        "dayName",
+        "focusTitle",
+        "mode",
+        "durationSeconds",
+        "totalVolumeKg",
+        "completedSets",
+        "totalSets",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Documento privado de perfil e configuracoes de treino do usuario."
+    },
+    "/users/{userId}/routines/{routineId}": {
+      "schema": { "$ref": "#/entities/WeeklyRoutine" },
+      "description": "Rotina semanal ativa do usuario gerada ou replanejada por IA."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/WorkoutSession" },
+      "description": "Historico de treinos executados para calculo de streak e recordes."
+    }
+  }
+}
