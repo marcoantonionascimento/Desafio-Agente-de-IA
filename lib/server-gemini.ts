@@ -138,11 +138,13 @@ export async function generateContentWithRetry(
       });
     } catch (error) {
       lastError = error;
+      const errStatus = getErrorStatusCode(error);
       console.warn(
         `Gemini call failed for ${step.model}:`,
         error instanceof Error ? error.message.slice(0, 180) : error
       );
-      if (!isTransientGeminiError(error)) {
+      const canFallbackOnNotFound = step.model === primaryModel && errStatus === 404;
+      if (!isTransientGeminiError(error) && !canFallbackOnNotFound) {
         throw error;
       }
     }
@@ -159,6 +161,15 @@ export function formatGeminiHttpError(error: unknown): {
   const raw = error instanceof Error ? error.message : '';
   const upper = raw.toUpperCase();
 
+  console.error('Gemini route error:', { status, message: raw.slice(0, 300) });
+
+  if (upper.includes('GEMINI_API_KEY')) {
+    return {
+      status: 500,
+      message:
+        'Chave GEMINI_API_KEY não configurada nas variáveis de ambiente do servidor.',
+    };
+  }
   if (status === 503 || upper.includes('UNAVAILABLE') || upper.includes('HIGH DEMAND')) {
     return {
       status: 503,

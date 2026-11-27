@@ -161,6 +161,10 @@ function parseApiResponse<T extends { error?: string }>(
       }
     }
 
+    if (!res.ok || !parsed) {
+      console.error('[Vigor API]', res.status, trimmed.slice(0, 400));
+    }
+
     let fallbackError = `Erro no servidor (${res.status}).`;
     if (res.status === 504 || res.status === 408) {
       fallbackError =
@@ -168,6 +172,14 @@ function parseApiResponse<T extends { error?: string }>(
     } else if (res.status === 502 || res.status === 503) {
       fallbackError =
         'Serviço temporariamente indisponível. Aguarde um instante e tente novamente.';
+    } else if (res.status === 500 && !parsed?.error) {
+      if (trimmed.includes('FUNCTION_INVOCATION_FAILED')) {
+        fallbackError =
+          'Falha na função do servidor (500). Confira os logs da Vercel e as variáveis GEMINI_API_KEY e PostgreSQL.';
+      } else {
+        fallbackError =
+          'Erro interno no servidor (500). Verifique se GEMINI_API_KEY e as variáveis do banco PostgreSQL estão configuradas.';
+      }
     } else if (!parsed && res.ok) {
       fallbackError = 'Resposta vazia ou inválida do servidor.';
     }
