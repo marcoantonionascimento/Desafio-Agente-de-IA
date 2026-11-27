@@ -147,7 +147,7 @@ function playCompletionChime() {
   }
 }
 
-function parseApiResponse<T extends { error?: string }>(
+function parseApiResponse<T extends { error?: string; message?: string }>(
   res: Response
 ): Promise<{ ok: boolean; status: number; data: T | null; fallbackError: string }> {
   return res.text().then((rawText) => {
@@ -161,34 +161,48 @@ function parseApiResponse<T extends { error?: string }>(
       }
     }
 
+    let endpoint = '';
+    try {
+      if (res.url) {
+        endpoint = new URL(res.url).pathname;
+      }
+    } catch {
+      endpoint = '';
+    }
+    const routeTag = endpoint ? ` em ${endpoint}` : '';
+
     if (!res.ok || !parsed) {
-      console.error('[Vigor API]', res.status, trimmed.slice(0, 400));
+      console.error('[Vigor API]', res.status, endpoint, trimmed.slice(0, 500));
     }
 
-    let fallbackError = `Erro no servidor (${res.status}).`;
+    const plainExcerpt = trimmed
+      ? trimmed
+          .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+          .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 140)
+      : '';
+
+    let fallbackError = `Erro no servidor (${res.status})${routeTag}.`;
     if (res.status === 504 || res.status === 408) {
-      fallbackError =
-        'O servidor demorou para responder (tempo limite excedido). Tente novamente em alguns segundos.';
+      fallbackError = `Tempo limite excedido (${res.status})${routeTag}. Tente novamente em alguns segundos.`;
     } else if (res.status === 502 || res.status === 503) {
-      fallbackError =
-        'Serviço temporariamente indisponível. Aguarde um instante e tente novamente.';
-    } else if (res.status === 500 && !parsed?.error) {
-      if (trimmed.includes('FUNCTION_INVOCATION_FAILED')) {
-        fallbackError =
-          'Falha na função do servidor (500). Confira os logs da Vercel e as variáveis GEMINI_API_KEY e PostgreSQL.';
-      } else {
-        fallbackError =
-          'Erro interno no servidor (500). Verifique se GEMINI_API_KEY e as variáveis do banco PostgreSQL estão configuradas.';
-      }
+      fallbackError = `Serviço temporariamente indisponível (${res.status})${routeTag}. Aguarde um instante e tente novamente.`;
+    } else if (res.status === 500 && !parsed?.error && !parsed?.message) {
+      fallbackError = plainExcerpt
+        ? `Erro 500${routeTag}: ${plainExcerpt}`
+        : `Erro 500${routeTag} (resposta vazia do servidor — confira os logs da função na Vercel).`;
     } else if (!parsed && res.ok) {
-      fallbackError = 'Resposta vazia ou inválida do servidor.';
+      fallbackError = `Resposta vazia ou inválida do servidor${routeTag}.`;
     }
 
     return {
       ok: res.ok && parsed !== null,
       status: res.status,
       data: parsed,
-      fallbackError: parsed?.error || fallbackError,
+      fallbackError: parsed?.error || parsed?.message || fallbackError,
     };
   });
 }
