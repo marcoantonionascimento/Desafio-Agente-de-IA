@@ -1,4 +1,6 @@
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 
 const rawArgs = process.argv.slice(2);
@@ -11,6 +13,28 @@ for (let i = 0; i < rawArgs.length; i += 1) {
   } else if ((arg === '-p' || arg === '--port') && rawArgs[i + 1]) {
     port = rawArgs[i + 1];
     i += 1;
+  }
+}
+
+function isPortOpen(targetPort) {
+  return new Promise((resolve) => {
+    const socket = net.createConnection({ host: '127.0.0.1', port: Number(targetPort) || 3000 });
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once('error', () => {
+      resolve(false);
+    });
+  });
+}
+
+const lockPath = path.resolve(process.cwd(), '.next', 'dev', 'lock');
+if (fs.existsSync(lockPath) && !(await isPortOpen(port))) {
+  try {
+    fs.rmSync(lockPath, { force: true });
+  } catch {
+    // Ignore lock cleanup failure
   }
 }
 

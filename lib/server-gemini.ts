@@ -11,9 +11,18 @@ export const PRIMARY_GEMINI_MODEL = 'gemini-4-hydrogen';
 export const FALLBACK_GEMINI_MODEL = 'gemini-3.1-flash-lite';
 
 export function getGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY não configurada no servidor.');
+  }
+  if (
+    /[^\x21-\x7E]/.test(apiKey) ||
+    apiKey.includes('...') ||
+    apiKey.toLowerCase().includes('default gemini')
+  ) {
+    throw new Error(
+      'GEMINI_API_KEY_MASKED: O valor configurado parece ser o rótulo mascarado. Cole a chave completa (começando com AIza...) obtida no botão Copiar.'
+    );
   }
   return new GoogleGenAI({
     apiKey,
@@ -163,6 +172,13 @@ export function formatGeminiHttpError(error: unknown): {
 
   console.error('Gemini route error:', { status, message: raw.slice(0, 300) });
 
+  if (upper.includes('GEMINI_API_KEY_MASKED')) {
+    return {
+      status: 400,
+      message:
+        'A variável GEMINI_API_KEY está com o texto mascarado ("Default Gemini API Key • ..."). Use o botão Copiar no AI Studio para colar a chave completa (AIza...).',
+    };
+  }
   if (upper.includes('GEMINI_API_KEY')) {
     return {
       status: 500,
